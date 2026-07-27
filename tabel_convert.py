@@ -323,6 +323,21 @@ def read_source(path):
 
 # ---------------------------------------------------------------- проверки
 
+def compact_days(nums):
+    """[1,2,3,5,29,30,31] -> '1–3, 5, 29–31' — иначе перечень занимает полстроки."""
+    if not nums:
+        return ''
+    out, start, prev = [], nums[0], nums[0]
+    for n in list(nums[1:]) + [None]:
+        if n == prev + 1:
+            prev = n
+            continue
+        out.append(str(start) if start == prev else
+                   f'{start}, {prev}' if prev == start + 1 else f'{start}–{prev}')
+        start = prev = n
+    return ', '.join(out)
+
+
 def day_kind(year, month, d):
     dt = date(year, month, d)
     if (month, d) in HOLIDAYS.get(year, set()):
@@ -344,6 +359,7 @@ def audit(data):
     norm = norm_hours(year, month, ndays)
     seen = {}
     no_tab, no_pos = [], []
+    holiday_work = {}
 
     for e in emps:
         filled = len(e.days)
@@ -352,9 +368,9 @@ def audit(data):
         if filled == 0:
             p.append((1, e.name, 'весь месяц', 'Ни одной отметки за месяц.'))
         elif filled < ndays:
-            miss = [str(d) for d in range(1, ndays + 1) if d not in e.days]
+            miss = [d for d in range(1, ndays + 1) if d not in e.days]
             p.append((1, e.name, f'не заполнено {ndays - filled} дн.',
-                      'Пустые дни: ' + ', '.join(miss) +
+                      'Пустые дни: ' + compact_days(miss) +
                       '. Непонятно, работал человек, отдыхал или ещё не был принят.'))
 
         # длинная серия рабочих дней подряд
@@ -384,12 +400,23 @@ def audit(data):
                       'Указано только имя без фамилии — сотрудника нельзя однозначно опознать.'))
         for d, v in e.days.items():
             if isinstance(v, (int, float)) and day_kind(year, month, d) == 'holiday':
-                p.append((2, e.name, f'{d} {MONTH_GEN[month]}',
-                          'Работа в праздничный день — оплата в двойном размере, проверьте оформление.'))
+                holiday_work.setdefault(d, []).append(e.name)
         if not e.position:
             no_pos.append(e.name)
         if not e.tab_no:
             no_tab.append(e.name)
+
+    # работа в праздник: если вышел почти весь отдел, это одно событие, а не N замечаний
+    for d, names in sorted(holiday_work.items()):
+        where = f'{d} {MONTH_GEN[month]}'
+        if len(names) >= 3:
+            p.append((2, f'{len(names)} чел.', where,
+                      'Работали в праздничный день — оплата в двойном размере. '
+                      'Кто: ' + ', '.join(names) + '.'))
+        else:
+            for nm in names:
+                p.append((2, nm, where, 'Работа в праздничный день — оплата '
+                                        'в двойном размере, проверьте оформление.'))
 
     # массовые однотипные замечания сворачиваем в одну строку
     for names, where, single, mass in (

@@ -89,6 +89,7 @@ pip install openpyxl pillow
 - `tabel_convert.py` — разбор исходника, проверки, сборка Excel
 - `tabel_app.py` — окно настольной программы
 - `make_icon.py` — генерация иконки `tabel.ico`
+- `make_fonts.py` — подготовка шрифтов для веб-версии
 - `Обработать табель.bat` — обработка перетаскиванием файла на значок
 - `docs/` — веб-версия, которую раздаёт GitHub Pages
 
@@ -106,3 +107,16 @@ python -m http.server 8765 --directory docs
 Веб-версия использует [ExcelJS](https://github.com/exceljs/exceljs) (лицензия MIT)
 для чтения и сборки книг Excel в браузере. Библиотека лежит в `docs/vendor/`,
 чтобы сайт работал без обращения к сторонним серверам.
+
+Шрифты — Commissioner, Golos Text и JetBrains Mono, все под лицензией
+[SIL Open Font License](https://openfontlicense.org/), лежат в `docs/fonts/`.
+
+Два момента, из-за которых они собраны именно так:
+
+- Начертания **статические**, нарезанные из вариативных скриптом `make_fonts.py`.
+  WebKit не всегда растеризует ось насыщенности, и в Safari заголовки выходили
+  тонкими, хотя `font-weight` был задан.
+- Для имён нужна казахская кириллица (Ә, Ң, Ғ, Қ, Ұ, Ө, Һ). Commissioner
+  и Golos Text её покрывают, а вот Unbounded, Onest и Manrope — нет,
+  поэтому они не подошли. JetBrains Mono тоже не покрывает, но он используется
+  только для цифр и сокращений дней недели.

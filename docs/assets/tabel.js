@@ -286,6 +286,20 @@ async function readSource(arrayBuffer, fileName) {
 
 // ------------------------------------------------------------------ проверки
 
+/** [1,2,3,5,29,30,31] -> "1–3, 5, 29–31" — иначе перечень занимает полстроки. */
+function compactDays(nums) {
+  if (!nums.length) return '';
+  const out = [];
+  let start = nums[0], prev = nums[0];
+  for (const n of nums.slice(1).concat([null])) {
+    if (n === prev + 1) { prev = n; continue; }
+    out.push(start === prev ? String(start)
+      : prev === start + 1 ? start + ', ' + prev : start + '–' + prev);
+    start = prev = n;
+  }
+  return out.join(', ');
+}
+
 function dayKind(year, month, d) {
   if ((HOLIDAYS[year] || []).includes(month + '-' + d)) return 'holiday';
   const wd = new Date(year, month - 1, d).getDay();
@@ -311,6 +325,7 @@ function audit(data) {
   const seen = {};
   const noTab = [];
   const noPos = [];
+  const holidayWork = {};
 
   for (const e of employees) {
     const filled = Object.keys(e.days).length;
@@ -322,7 +337,7 @@ function audit(data) {
       const miss = [];
       for (let d = 1; d <= ndays; d++) if (!(d in e.days)) miss.push(d);
       p.push([1, e.name, 'не заполнено ' + (ndays - filled) + ' дн.',
-        'Пустые дни: ' + miss.join(', ') +
+        'Пустые дни: ' + compactDays(miss) +
         '. Непонятно, работал человек, отдыхал или ещё не был принят.']);
     }
 
@@ -353,12 +368,27 @@ function audit(data) {
     }
     for (const d in e.days) {
       if (typeof e.days[d] === 'number' && dayKind(year, month, +d) === 'holiday') {
-        p.push([2, e.name, d + ' ' + MONTH_GEN[month],
-          'Работа в праздничный день — оплата в двойном размере, проверьте оформление.']);
+        (holidayWork[d] = holidayWork[d] || []).push(e.name);
       }
     }
     if (!e.position) noPos.push(e.name);
     if (!e.tabNo) noTab.push(e.name);
+  }
+
+  // работа в праздник: если вышел почти весь отдел, это одно событие, а не N замечаний
+  for (const d of Object.keys(holidayWork).sort((a, b) => a - b)) {
+    const names = holidayWork[d];
+    const where = d + ' ' + MONTH_GEN[month];
+    if (names.length >= 3) {
+      p.push([2, names.length + ' чел.', where,
+        'Работали в праздничный день — оплата в двойном размере. ' +
+        'Кто: ' + names.join(', ') + '.']);
+    } else {
+      for (const nm of names) {
+        p.push([2, nm, where, 'Работа в праздничный день — оплата ' +
+          'в двойном размере, проверьте оформление.']);
+      }
+    }
   }
 
   const mass = [
@@ -818,6 +848,20 @@ async function processFile(file) {
     }
   }
 
+  // сколько человек отмечено в каждый день — по этому строится календарная лента
+  const coverage = [];
+  for (let d = 1; d <= data.ndays; d++) {
+    let filled = 0, worked = 0;
+    for (const e of data.employees) {
+      const v = e.days[d];
+      if (v === undefined) continue;
+      filled++;
+      if (typeof v === 'number') worked++;
+    }
+    coverage.push({ day: d, filled, worked, kind: dayKind(data.year, data.month, d),
+                    weekday: WD[(new Date(data.year, data.month - 1, d).getDay() + 6) % 7] });
+  }
+
   return {
     blob: new Blob([out], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -829,10 +873,23 @@ async function processFile(file) {
     month: data.month,
     year: data.year,
     employees: data.employees.length,
-    hours, days,
+    hours, days, coverage,
+    ndays: data.ndays,
     normTotal: normHours(data.year, data.month, data.ndays) * data.employees.length,
     problems,
   };
 }
 
-window.Tabel = { processFile, MONTH_NAME };
+/** Календарь месяца для заставки: чем занят каждый день по производственному календарю. */
+function monthCalendar(year, month) {
+  const ndays = new Date(year, month, 0).getDate();
+  const out = [];
+  for (let d = 1; d <= ndays; d++) {
+    out.push({ day: d, kind: dayKind(year, month, d),
+               weekday: WD[(new Date(year, month - 1, d).getDay() + 6) % 7] });
+  }
+  return out;
+}
+
+window.Tabel = { processFile, monthCalendar, compactDays,
+                 MONTH_NAME, MONTH_GEN, HOURS_PER_DAY };

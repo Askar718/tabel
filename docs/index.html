@@ -4,90 +4,137 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Табель — привести к единому формату</title>
-<meta name="description" content="Приводит присланный табель рабочего времени к единому формату: считает итоги, группирует по отделам, находит ошибки. Работает прямо в браузере.">
-<meta name="theme-color" content="#1F3864">
+<meta name="description" content="Приводит присланный табель рабочего времени к единому формату: считает итоги, группирует по отделам, находит ошибки. Работает прямо в браузере, файл никуда не отправляется.">
+<meta name="theme-color" content="#0E1C26">
 <link rel="icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/Commissioner-700-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/GolosText-400-cyr.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 
-<header class="top">
-  <div class="wrap top-in">
-    <div>
-      <h1>Табель</h1>
-      <p>Присланный файл — в единый формат, с проверкой и сводкой</p>
-    </div>
-    <span class="badge" title="Файл обрабатывается прямо в браузере">Ничего не загружается на сервер</span>
+<a class="skip" href="#main">Перейти к содержанию</a>
+
+<header class="masthead">
+  <div class="shell masthead-in">
+    <span class="mark">
+      <span class="mark-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      Табель
+    </span>
+    <span class="local">Обрабатывается на вашем устройстве</span>
   </div>
 </header>
 
-<main class="wrap" id="main">
+<main id="main">
 
-  <!-- Экран 1: выбор файла -->
-  <section id="screen-start" class="screen">
-    <div class="card drop" id="drop">
-      <div class="sheet" aria-hidden="true">
-        <span class="sheet-bar"></span>
-        <span class="sheet-grid">
-          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        </span>
+  <!-- ЭКРАН 1 — заставка и загрузка -->
+  <section class="screen" id="screen-start">
+    <div class="shell hero">
+      <h1>Приходит по-разному.<br>Уходит&nbsp;одинаково.</h1>
+
+      <div class="hero-grid">
+        <p class="lede">
+          Загрузите табель, который вам прислали. Он вернётся собранным по одному
+          шаблону: итоги посчитаны формулами, люди разложены по отделам,
+          а дыры в исходнике перечислены поимённо.
+        </p>
+
+        <figure class="ribbon-block">
+          <figcaption class="ribbon-cap">
+            <span class="eyebrow" id="cal-title">Производственный календарь</span>
+            <span class="ribbon-note" id="cal-note"></span>
+          </figcaption>
+          <div class="ribbon ribbon-lg" id="cal-ribbon"></div>
+          <div class="legend">
+            <span><i class="sw work"></i>рабочий день</span>
+            <span><i class="sw weekend"></i>выходной</span>
+            <span><i class="sw holiday"></i>праздник</span>
+          </div>
+        </figure>
       </div>
-      <h2>Выберите присланный табель</h2>
-      <p class="muted">Файл Excel в любом виде — программа разберётся сама</p>
-      <button class="btn btn-primary" id="pick">Выбрать файл</button>
-      <p class="hint hide-mobile">…или перетащите файл сюда</p>
-      <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
+    </div>
+
+    <div class="shell">
+      <div class="dropzone" id="drop">
+        <div class="drop-in">
+          <p class="drop-title">Перетащите файл сюда</p>
+          <p class="drop-sub">или</p>
+          <button class="btn btn-solid" id="pick" type="button">Выбрать файл</button>
+          <p class="drop-hint">Формат .xlsx · до нескольких сотен сотрудников</p>
+        </div>
+        <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
+      </div>
     </div>
   </section>
 
-  <!-- Экран 2: обработка -->
-  <section id="screen-busy" class="screen" hidden>
-    <div class="center">
-      <h2>Обрабатываю</h2>
+  <!-- ЭКРАН 2 — обработка -->
+  <section class="screen" id="screen-busy" hidden>
+    <div class="shell state">
+      <div class="ribbon ribbon-lg pending" id="busy-ribbon" aria-hidden="true"></div>
+      <h2>Разбираю табель</h2>
       <p class="muted" id="busy-name"></p>
-      <div class="dots"><i></i><i></i><i></i><i></i><i></i></div>
     </div>
   </section>
 
-  <!-- Экран 3: результат -->
-  <section id="screen-result" class="screen" hidden>
-    <div class="head-row">
-      <h2 id="period"></h2>
-      <span class="muted" id="src-name"></span>
-    </div>
+  <!-- ЭКРАН 3 — результат -->
+  <section class="screen" id="screen-result" hidden>
+    <div class="shell">
 
-    <div class="tiles" id="tiles"></div>
+      <div class="result-head">
+        <div>
+          <span class="eyebrow">Готово</span>
+          <h2 id="period"></h2>
+          <p class="muted" id="src-name"></p>
+        </div>
+        <div class="result-actions">
+          <button class="btn btn-solid" id="download" type="button">Скачать табель</button>
+          <button class="btn btn-line" id="again" type="button">Другой файл</button>
+        </div>
+      </div>
 
-    <div class="list-head">
-      <h3>Что проверить в исходнике</h3>
-      <div class="seg" id="seg" role="tablist"></div>
-    </div>
-    <div class="list" id="list"></div>
+      <div class="stats" id="stats"></div>
 
-    <div class="actions">
-      <button class="btn btn-primary" id="download">Скачать табель</button>
-      <button class="btn btn-ghost" id="again">Другой файл</button>
-      <span class="muted out-name" id="out-name"></span>
+      <figure class="ribbon-block panel">
+        <figcaption class="ribbon-cap">
+          <span class="eyebrow">Заполненность по дням</span>
+          <span class="ribbon-note" id="cover-note"></span>
+        </figcaption>
+        <div class="ribbon ribbon-lg" id="cover-ribbon"></div>
+        <p class="ribbon-foot" id="cover-foot"></p>
+      </figure>
+
+      <section class="issues" aria-labelledby="issues-title">
+        <div class="issues-head">
+          <h3 id="issues-title">Что проверить в исходнике</h3>
+          <div class="seg" id="seg" role="tablist" aria-label="Фильтр замечаний"></div>
+        </div>
+        <div class="issue-list" id="list"></div>
+      </section>
+
+      <p class="saved-as" id="out-name"></p>
     </div>
   </section>
 
-  <!-- Экран ошибки -->
-  <section id="screen-error" class="screen" hidden>
-    <div class="center">
-      <div class="bang">!</div>
-      <h2>Не получилось</h2>
-      <p class="muted" id="err-text"></p>
-      <button class="btn btn-accent" id="retry">Выбрать другой файл</button>
+  <!-- ЭКРАН ошибки -->
+  <section class="screen" id="screen-error" hidden>
+    <div class="shell state">
+      <span class="eyebrow err">Не вышло</span>
+      <h2 id="err-title">Файл не разобрать</h2>
+      <p class="muted wide" id="err-text"></p>
+      <button class="btn btn-solid" id="retry" type="button">Выбрать другой файл</button>
     </div>
   </section>
 
 </main>
 
-<footer class="foot wrap">
-  <p>Файл обрабатывается на вашем устройстве и никуда не передаётся.
-     Норма месяца считается по производственному календарю Казахстана.</p>
+<footer class="foot">
+  <div class="shell foot-in">
+    <p>Файл читается и собирается прямо в браузере. На сервер не уходит ничего —
+       страница работает даже без сети.</p>
+    <p class="foot-note">Норма месяца — по производственному календарю Казахстана.</p>
+  </div>
 </footer>
 
 <script src="vendor/exceljs.min.js"></script>
